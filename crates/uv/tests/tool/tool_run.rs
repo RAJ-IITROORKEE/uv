@@ -1422,302 +1422,73 @@ fn tool_run_without_output() {
 }
 
 #[test]
-#[cfg(not(windows))]
-fn tool_run_csv_with_shorthand() -> anyhow::Result<()> {
-    let context = uv_test::test_context!("3.12")
-        .with_filtered_counts()
-        .with_tool_dirs();
+fn tool_run_csv_with_shorthand() {
+    let context = uv_test::test_context_with_versions!(&["3.12"]).with_tool_dirs();
 
-    let anyio_local = context.temp_dir.child("src").child("anyio_local");
-    copy_dir_ignore(
-        context.workspace_root.join("test/packages/anyio_local"),
-        &anyio_local,
-    )?;
-
-    let black_editable = context.temp_dir.child("src").child("black_editable");
-    copy_dir_ignore(
-        context.workspace_root.join("test/packages/black_editable"),
-        &black_editable,
-    )?;
-
-    let pyproject_toml = context.temp_dir.child("pyproject.toml");
-    pyproject_toml.write_str(indoc! { r#"
-        [project]
-        name = "foo"
-        version = "1.0.0"
-        requires-python = ">=3.8"
-        dependencies = ["anyio", "sniffio==1.3.1"]
-        "#
-    })?;
-
-    let test_script = context.temp_dir.child("main.py");
-    test_script.write_str(indoc! { r"
-        import sniffio
-       "
-    })?;
-
-    // Performs a tool run with a comma-separated `--with` flag.
     uv_snapshot!(context.filters(), context.tool_run()
-        .arg("-w")
-        .arg("iniconfig,typing-extensions")
-        .arg("pytest")
-        .arg("--version"), @"
+        .args(["--no-index", "--find-links"])
+        .arg(context.workspace_root.join("test/links"))
+        .args(["-w", "ok,build-tag"])
+        .arg("simple_launcher"), @"
     exit_code: 0 (success)
     ----- stdout -----
-    pytest 8.1.1
+    Hi from the simple launcher!
 
     ----- stderr -----
-    Resolved [N] packages in [TIME]
-    Prepared [N] packages in [TIME]
-    Installed [N] packages in [TIME]
-     + iniconfig==2.0.0
-     + packaging==24.0
-     + pluggy==1.4.0
-     + pytest==8.1.1
-     + typing-extensions==4.10.0
+    Resolved 3 packages in [TIME]
+    Prepared 3 packages in [TIME]
+    Installed 3 packages in [TIME]
+     + build-tag==1.0.0
+     + ok==2.0.0
+     + simple-launcher==0.1.0
     ");
-
-    Ok(())
 }
 
 #[test]
-#[cfg(not(windows))]
-fn tool_run_csv_with() -> anyhow::Result<()> {
-    let context = uv_test::test_context!("3.12")
-        .with_filtered_counts()
-        .with_tool_dirs();
+fn tool_run_csv_with() {
+    let context = uv_test::test_context_with_versions!(&["3.12"]).with_tool_dirs();
 
-    let anyio_local = context.temp_dir.child("src").child("anyio_local");
-    copy_dir_ignore(
-        context.workspace_root.join("test/packages/anyio_local"),
-        &anyio_local,
-    )?;
-
-    let black_editable = context.temp_dir.child("src").child("black_editable");
-    copy_dir_ignore(
-        context.workspace_root.join("test/packages/black_editable"),
-        &black_editable,
-    )?;
-
-    let pyproject_toml = context.temp_dir.child("pyproject.toml");
-    pyproject_toml.write_str(indoc! { r#"
-        [project]
-        name = "foo"
-        version = "1.0.0"
-        requires-python = ">=3.8"
-        dependencies = ["anyio", "sniffio==1.3.1"]
-        "#
-    })?;
-
-    let test_script = context.temp_dir.child("main.py");
-    test_script.write_str(indoc! { r"
-        import sniffio
-       "
-    })?;
-
-    // Performs a tool run with a comma-separated `--with` flag.
     uv_snapshot!(context.filters(), context.tool_run()
-        .arg("--with")
-        .arg("iniconfig,typing-extensions")
-        .arg("pytest")
-        .arg("--version"), @"
+        .args(["--no-index", "--find-links"])
+        .arg(context.workspace_root.join("test/links"))
+        .args(["--with", "ok,build-tag"])
+        .arg("simple_launcher"), @"
     exit_code: 0 (success)
     ----- stdout -----
-    pytest 8.1.1
+    Hi from the simple launcher!
 
     ----- stderr -----
-    Resolved [N] packages in [TIME]
-    Prepared [N] packages in [TIME]
-    Installed [N] packages in [TIME]
-     + iniconfig==2.0.0
-     + packaging==24.0
-     + pluggy==1.4.0
-     + pytest==8.1.1
-     + typing-extensions==4.10.0
+    Resolved 3 packages in [TIME]
+    Prepared 3 packages in [TIME]
+    Installed 3 packages in [TIME]
+     + build-tag==1.0.0
+     + ok==2.0.0
+     + simple-launcher==0.1.0
     ");
-
-    Ok(())
 }
 
 #[test]
-#[cfg(windows)]
-fn tool_run_csv_with() -> anyhow::Result<()> {
-    let context = uv_test::test_context!("3.12")
-        .with_filtered_counts()
-        .with_tool_dirs();
+fn tool_run_repeated_with() {
+    let context = uv_test::test_context_with_versions!(&["3.12"]).with_tool_dirs();
 
-    let anyio_local = context.temp_dir.child("src").child("anyio_local");
-    copy_dir_ignore(
-        context.workspace_root.join("test/packages/anyio_local"),
-        &anyio_local,
-    )?;
-
-    let black_editable = context.temp_dir.child("src").child("black_editable");
-    copy_dir_ignore(
-        context.workspace_root.join("test/packages/black_editable"),
-        &black_editable,
-    )?;
-
-    let pyproject_toml = context.temp_dir.child("pyproject.toml");
-    pyproject_toml.write_str(indoc! { r#"
-        [project]
-        name = "foo"
-        version = "1.0.0"
-        requires-python = ">=3.8"
-        dependencies = ["anyio", "sniffio==1.3.1"]
-        "#
-    })?;
-
-    let test_script = context.temp_dir.child("main.py");
-    test_script.write_str(indoc! { r"
-        import sniffio
-       "
-    })?;
-
-    // Performs a tool run with a comma-separated `--with` flag.
     uv_snapshot!(context.filters(), context.tool_run()
-        .arg("--with")
-        .arg("iniconfig,typing-extensions")
-        .arg("pytest")
-        .arg("--version"), @r###"
+        .args(["--no-index", "--find-links"])
+        .arg(context.workspace_root.join("test/links"))
+        .args(["--with", "ok"])
+        .args(["--with", "build-tag"])
+        .arg("simple_launcher"), @"
     exit_code: 0 (success)
     ----- stdout -----
-    pytest 8.1.1
+    Hi from the simple launcher!
 
     ----- stderr -----
-    Resolved [N] packages in [TIME]
-    Prepared [N] packages in [TIME]
-    Installed [N] packages in [TIME]
-     + iniconfig==2.0.0
-     + packaging==24.0
-     + pluggy==1.4.0
-     + pytest==8.1.1
-     + typing-extensions==4.10.0
-    "###);
-
-    Ok(())
-}
-
-#[test]
-#[cfg(not(windows))]
-fn tool_run_repeated_with() -> anyhow::Result<()> {
-    let context = uv_test::test_context!("3.12")
-        .with_filtered_counts()
-        .with_tool_dirs();
-
-    let anyio_local = context.temp_dir.child("src").child("anyio_local");
-    copy_dir_ignore(
-        context.workspace_root.join("test/packages/anyio_local"),
-        &anyio_local,
-    )?;
-
-    let black_editable = context.temp_dir.child("src").child("black_editable");
-    copy_dir_ignore(
-        context.workspace_root.join("test/packages/black_editable"),
-        &black_editable,
-    )?;
-
-    let pyproject_toml = context.temp_dir.child("pyproject.toml");
-    pyproject_toml.write_str(indoc! { r#"
-        [project]
-        name = "foo"
-        version = "1.0.0"
-        requires-python = ">=3.8"
-        dependencies = ["anyio", "sniffio==1.3.1"]
-        "#
-    })?;
-
-    let test_script = context.temp_dir.child("main.py");
-    test_script.write_str(indoc! { r"
-        import sniffio
-       "
-    })?;
-
-    // Performs a tool run with a repeated `--with` flag.
-    uv_snapshot!(context.filters(), context.tool_run()
-        .arg("--with")
-        .arg("iniconfig")
-        .arg("--with")
-        .arg("typing-extensions")
-        .arg("pytest")
-        .arg("--version"), @"
-    exit_code: 0 (success)
-    ----- stdout -----
-    pytest 8.1.1
-
-    ----- stderr -----
-    Resolved [N] packages in [TIME]
-    Prepared [N] packages in [TIME]
-    Installed [N] packages in [TIME]
-     + iniconfig==2.0.0
-     + packaging==24.0
-     + pluggy==1.4.0
-     + pytest==8.1.1
-     + typing-extensions==4.10.0
+    Resolved 3 packages in [TIME]
+    Prepared 3 packages in [TIME]
+    Installed 3 packages in [TIME]
+     + build-tag==1.0.0
+     + ok==2.0.0
+     + simple-launcher==0.1.0
     ");
-
-    Ok(())
-}
-
-#[test]
-#[cfg(windows)]
-fn tool_run_repeated_with() -> anyhow::Result<()> {
-    let context = uv_test::test_context!("3.12")
-        .with_filtered_counts()
-        .with_tool_dirs();
-
-    let anyio_local = context.temp_dir.child("src").child("anyio_local");
-    copy_dir_ignore(
-        context.workspace_root.join("test/packages/anyio_local"),
-        &anyio_local,
-    )?;
-
-    let black_editable = context.temp_dir.child("src").child("black_editable");
-    copy_dir_ignore(
-        context.workspace_root.join("test/packages/black_editable"),
-        &black_editable,
-    )?;
-
-    let pyproject_toml = context.temp_dir.child("pyproject.toml");
-    pyproject_toml.write_str(indoc! { r#"
-        [project]
-        name = "foo"
-        version = "1.0.0"
-        requires-python = ">=3.8"
-        dependencies = ["anyio", "sniffio==1.3.1"]
-        "#
-    })?;
-
-    let test_script = context.temp_dir.child("main.py");
-    test_script.write_str(indoc! { r"
-        import sniffio
-       "
-    })?;
-
-    // Performs a tool run with a repeated `--with` flag.
-    uv_snapshot!(context.filters(), context.tool_run()
-        .arg("--with")
-        .arg("iniconfig")
-        .arg("--with")
-        .arg("typing-extensions")
-        .arg("pytest")
-        .arg("--version"), @r###"
-    exit_code: 0 (success)
-    ----- stdout -----
-    pytest 8.1.1
-
-    ----- stderr -----
-    Resolved [N] packages in [TIME]
-    Prepared [N] packages in [TIME]
-    Installed [N] packages in [TIME]
-     + iniconfig==2.0.0
-     + packaging==24.0
-     + pluggy==1.4.0
-     + pytest==8.1.1
-     + typing-extensions==4.10.0
-    "###);
-
-    Ok(())
 }
 
 #[test]
