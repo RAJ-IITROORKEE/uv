@@ -1008,6 +1008,15 @@ fn parse_requirement_and_hashes(
 
     let requirement = &content[start..end];
 
+    // pip splits `-e` values like shell arguments, so editable paths that contain whitespace are
+    // written in quotes (e.g., `-e "./path with spaces"`). Unquote the path, and keep any extras
+    // or markers that follow the closing quote.
+    let unquoted = editable
+        .then(|| split_leading_quote(requirement))
+        .flatten()
+        .map(|(path, rest)| format!("{path}{rest}"));
+    let requirement = unquoted.as_deref().unwrap_or(requirement);
+
     // If the requirement looks like a `requirements.txt` file (with a missing `-r`), raise an
     // error.
     //
@@ -1048,6 +1057,32 @@ fn parse_requirement_and_hashes(
         Vec::new()
     };
     Ok((requirement, hashes))
+}
+
+/// Split a leading single- or double-quoted string from `value`.
+///
+/// Returns the unquoted string, following the same shell rules as [`unquote`], and the text after
+/// the closing quote. Returns `None` if `value` doesn't start with a quote, or if the quote isn't
+/// closed.
+fn split_leading_quote(value: &str) -> Option<(String, &str)> {
+    let quote = value
+        .chars()
+        .next()
+        .filter(|char| matches!(char, '"' | '\''))?;
+    let mut escaped = false;
+    for (index, char) in value.char_indices().skip(1) {
+        if escaped {
+            escaped = false;
+        } else if quote == '"' && char == '\\' {
+            // Within double quotes, a backslash escapes the next character.
+            escaped = true;
+        } else if char == quote {
+            let (quoted, rest) = value.split_at(index + char.len_utf8());
+            let unquoted = unquote(quoted).ok().flatten()?;
+            return Some((unquoted, rest));
+        }
+    }
+    None
 }
 
 /// Parse `--hash=... --hash ...` after a requirement
@@ -1893,6 +1928,39 @@ mod test {
             black[,abcdef]
                   ^
             ");
+        });
+
+        Ok(())
+    }
+
+    /// pip splits `-e` values like shell arguments, so editable paths that contain whitespace are
+    /// written in quotes. Extras and markers can follow the closing quote.
+    #[tokio::test]
+    #[cfg(not(windows))]
+    async fn quoted_editable() -> Result<()> {
+        let temp_dir = assert_fs::TempDir::new()?;
+        let requirements_txt = temp_dir.child("requirements.txt");
+        requirements_txt.write_str(indoc! {r#"
+            -e "./editable with spaces"
+            --editable='./extras'[dev] ; python_version >= "3.9"
+        "#})?;
+
+        let requirements = RequirementsTxt::parse(requirements_txt.path(), temp_dir.path()).await?;
+        let editables = requirements
+            .editables
+            .iter()
+            .map(|entry| entry.requirement.to_string())
+            .collect::<Vec<_>>();
+
+        insta::with_settings!({
+            filters => path_filters(&path_filter(temp_dir.path())),
+        }, {
+            assert_debug_snapshot!(editables, @r#"
+            [
+                "file://<REQUIREMENTS_DIR>/editable%20with%20spaces",
+                "file://<REQUIREMENTS_DIR>/extras[dev] ; python_full_version >= '3.9'",
+            ]
+            "#);
         });
 
         Ok(())
